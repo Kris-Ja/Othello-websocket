@@ -1,0 +1,81 @@
+function init() {
+	websocket = new WebSocket("ws://localhost:8000/ws");
+	websocket.onopen = function(e) { onOpen(e) };
+	websocket.onclose = function(e) { onClose(e) };
+	websocket.onmessage = function(e) { onMessage(e) };
+	websocket.onerror = function(e) { onError(e) };
+}
+
+function sendMove(row, col) {
+	const data = row + (col * 16);
+	localStorage.setItem('lastMove', data);
+	var buffer = new ArrayBuffer(1);
+	new DataView(buffer).setUint8(0, data);
+	websocket.send(buffer);
+}
+
+function onOpen(e) {
+	console.log(e.type);
+	websocket.binaryType = "arraybuffer";
+	const gameId = localStorage.getItem('gameId');
+	if (gameId !== null) {
+		if (gameId <= 65535) {
+			var buffer = new ArrayBuffer(2);
+			new DataView(buffer).setUint16(0, gameId);
+		} else {
+			var buffer = new ArrayBuffer(4);
+			new DataView(buffer).setUint32(0, gameId);
+		}
+		websocket.send(buffer);
+
+		const lastMove = localStorage.getItem('lastMove');
+		var buffer = new ArrayBuffer(1);
+		new DataView(buffer).setUint8(0, lastMove);
+		websocket.send(buffer);
+	}
+}
+
+function onMessage(e) {
+	console.log(e.type + ': '  + e.data);
+	const dv = new DataView(e.data, 0);
+	if (dv.byteLength == 2 || dv.byteLength == 4) {
+		const gameId = dv.byteLength == 2 ? dv.getUint16(0) : dv.getUint32(0);
+		if (gameId == ((gameId << 1) >> 1)) localStorage.setItem('color', 0);
+		else localStorage.setItem('color', 1);
+		localStorage.setItem(`piece_3_3`, 0);
+		localStorage.setItem(`piece_3_4`, 1);
+		localStorage.setItem(`piece_4_3`, 1);
+		localStorage.setItem(`piece_4_4`, 0);
+		localStorage.setItem('turn', 1);
+		localStorage.setItem('gameId', gameId);
+		drawBoard();
+	}
+	if (dv.byteLength == 1) {
+		const turn = localStorage.getItem('turn');
+		if (isOpponentsTurn(turn)) {
+			const data = dv.getUint8(0);
+			if (data == 255) {
+				localStorage.setItem('turn', turn == 1 ? 0 : 1);
+				return;
+			}
+			const row = data & 15;
+			const col = data >> 4;
+			if (isLegalMove(row, col, turn)) {
+				makeMove(row, col, turn);
+				drawBoard();
+				if (!isAnyLegalMove(1) && !isAnyLegalMove(0)) endGame();
+			}
+		}
+	}
+}
+
+function onClose(e) {
+	console.log(e.type + ': ' + e.data);
+	init();
+}
+
+function onError(e) {
+	onClose(e);
+}
+
+window.addEventListener("load", init, false);

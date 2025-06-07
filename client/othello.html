@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Othello Game</title>
+	<style>
+		body {
+			display: flex;
+			justify-content: center;
+			align-items: center;
+			height: 100vh;
+		}
+		canvas {
+			border: 2px solid #000;
+		}
+		button {
+			background-color: #4CAF50;
+			border: none;
+			color: white;
+			padding: 15px 32px;
+			text-align: center;
+			text-decoration: none;
+			display: inline-block;
+			font-size: 16px;
+			margin: 4px 2px;
+			cursor: pointer;
+			border-radius: 8px;
+			transition: background-color 0.3s;
+		}
+		button:hover {
+			background-color: #45a049;
+		}
+	</style>
+</head>
+<body>
+	<script src="websocket.js"></script>
+	<script>
+		const boardSize = 8;
+		
+		function drawBoard() {
+			const startButton = document.getElementById('startButton');
+			if (startButton !== null) document.body.removeChild(startButton);
+			if (!document.getElementById('board')) {
+				canvas = document.createElement('canvas');
+				canvas.id = 'board';
+				canvas.width = 400;
+				canvas.height = 400;
+				document.body.appendChild(canvas);
+				ctx = canvas.getContext('2d');
+				cellSize = canvas.width / boardSize;
+				canvas.onclick = function(e) { onClickCanvas(canvas, e); }
+			}
+
+			for (let row = 0; row < boardSize; row++) {
+				for (let col = 0; col < boardSize; col++) {
+					ctx.fillStyle = (row + col) % 2 === 0 ? '#4caf50' : '#388e3c';
+					ctx.fillRect(col * cellSize, row * cellSize, cellSize, cellSize);
+				}
+			}
+			drawPieces();
+		}
+
+		function drawPieces() {
+			for (let row = 0; row < boardSize; row++) {
+				for (let col = 0; col < boardSize; col++) {
+					const color = localStorage.getItem(`piece_${row}_${col}`);
+					if (color !== null) drawPiece(row, col, color);
+				}
+			}
+		}
+
+		function drawPiece(row, col, color) {
+			ctx.beginPath();
+			ctx.arc(
+				col * cellSize + cellSize / 2,
+				row * cellSize + cellSize / 2,
+				cellSize / 2 - 5,
+				0,
+				Math.PI * 2
+			);
+			ctx.fillStyle = color == 1 ? 'black' : 'white';
+			ctx.fill();
+			ctx.closePath();
+		}
+		
+		function isMyTurn(turn) {
+			return turn == localStorage.getItem('color');
+		}
+		function isOpponentsTurn(turn) {
+			return turn != localStorage.getItem('color');
+		}
+		
+		function isAnyLegalMove(color) {
+			for (let row = 0; row < boardSize; row++)
+				for (let col = 0; col < boardSize; col++)
+					if (isLegalMove(row, col, color)) return true;
+			return false;
+		}
+
+		function isLegalMove(row, col, color) {
+			function checkDirection(row, col, color, rowChange, colChange, first = true) {
+				if (row < 0 || row > 7 || col < 0 || col > 7) return false;
+				const piece = localStorage.getItem(`piece_${row}_${col}`);	
+				if (piece === null) return false;
+				if (piece == color && first == true) return false;
+				if (piece == color && first == false) return true;
+				return checkDirection(row+rowChange, col+colChange, color, rowChange, colChange, false);
+			}
+			
+			if (localStorage.getItem(`piece_${row}_${col}`) !== null) return false;
+			if (checkDirection(row+1, col, color, 1, 0)) return true;	
+			if (checkDirection(row+1, col+1, color, 1, 1)) return true;		
+			if (checkDirection(row+1, col-1, color, 1, -1)) return true;		
+			if (checkDirection(row-1, col, color, -1, 0)) return true;		
+			if (checkDirection(row-1, col+1, color, -1, 1)) return true;		
+			if (checkDirection(row-1, col-1, color, -1, -1)) return true;		
+			if (checkDirection(row, col+1, color, 0, 1)) return true;		
+			if (checkDirection(row, col-1, color, 0, -1)) return true;		
+			return false;
+		}
+
+		function makeMove(row, col, color) {
+			function flipDirection(row, col, color, rowChange, colChange) {
+				if (row < 0 || row > 7 || col < 0 || col > 7) return false;
+				const piece = localStorage.getItem(`piece_${row}_${col}`);	
+				if (piece === null) return false;
+				if (piece == color) return true;
+				if (flipDirection(row+rowChange, col+colChange, color, rowChange, colChange)) {
+					localStorage.setItem(`piece_${row}_${col}`, color);
+					return true;
+				}
+				return false;
+			}
+			
+			localStorage.setItem(`piece_${row}_${col}`, color);
+			flipDirection(row+1, col, color, 1, 0);
+			flipDirection(row+1, col+1, color, 1, 1);		
+			flipDirection(row+1, col-1, color, 1, -1);		
+			flipDirection(row-1, col, color, -1, 0);		
+			flipDirection(row-1, col+1, color, -1, 1);		
+			flipDirection(row-1, col-1, color, -1, -1);		
+			flipDirection(row, col+1, color, 0, 1);		
+			flipDirection(row, col-1, color, 0, -1);		
+			localStorage.setItem('turn', color == 1 ? 0 : 1);
+		}
+
+		function onClickCanvas(canvas, event) {
+			const cellSize = canvas.width / boardSize;
+			const rect = canvas.getBoundingClientRect();
+			const x = event.clientX - rect.left;
+			const y = event.clientY - rect.top;
+			const col = Math.floor(x / cellSize);
+			const row = Math.floor(y / cellSize);
+			const turn = localStorage.getItem('turn');
+			if (isMyTurn(turn) && isLegalMove(row, col, turn)) {
+				sendMove(row, col);
+				makeMove(row, col, turn);
+				drawBoard();
+				if (!isAnyLegalMove(1) && !isAnyLegalMove(0)) endGame();
+			}
+		}
+
+		if (localStorage.getItem('gameId') !== null) drawBoard();
+		else {
+			try{
+				document.body.removeChild(canvas);
+			}catch(e){}
+		}
+		if (localStorage.getItem('gameId') === null) {
+			startButton = document.createElement('button');
+			startButton.id = 'startButton';
+			startButton.textContent = 'start game';
+			startButton.addEventListener('click', function() {
+				websocket.send(new ArrayBuffer(0));
+			});
+			document.body.appendChild(startButton);
+		}
+		else {
+			try{
+				document.body.removeChild(startButton);
+			}catch(e){}
+		}
+	</script>
+</body>
+</html>
+
