@@ -7,6 +7,7 @@
 	<style>
 		body {
 			display: flex;
+			flex-direction: column;
 			justify-content: center;
 			align-items: center;
 			height: 100vh;
@@ -51,6 +52,7 @@
 				cellSize = canvas.width / boardSize;
 				canvas.onclick = function(e) { onClickCanvas(canvas, e); }
 			}
+			
 			if (!document.getElementById('gameInfo')) {
 				const gameInfo = document.createElement('div');
 				gameInfo.id = 'gameInfo';
@@ -67,6 +69,25 @@
 				const color = localStorage.getItem('color') == 1 ? 'black' : 'white';
 				const turn = localStorage.getItem('turn') == 1 ? 'black' : 'white';
 				gameInfo.innerText = 'Your color: ' + color + '\nNow playing: ' + turn;
+			}
+
+			const passButton = document.getElementById('passButton');
+			const turn = localStorage.getItem('turn');
+			if (turn == localStorage.getItem('color') && !isAnyLegalMove(turn)) {
+				if (passButton === null) {
+					const passButton = document.createElement('button');
+					passButton.id = 'passButton';
+					passButton.textContent = 'pass';
+					passButton.addEventListener('click', function() {
+						sendMove(-1, -1);
+						localStorage.setItem('turn', turn == 1 ? 0 : 1);
+						drawBoard();
+					});
+					document.body.appendChild(passButton);
+				}
+			}
+			else {
+				if (passButton !== null) document.body.removeChild(passButton);
 			}
 
 			for (let row = 0; row < boardSize; row++) {
@@ -185,7 +206,8 @@
 				document.body.removeChild(gameInfo);
 			}catch(e){}
 		}
-		if (localStorage.getItem('gameId') === null) {
+		const turn = localStorage.getItem('turn');
+		if (turn === null) {
 			startButton = document.createElement('button');
 			startButton.id = 'startButton';
 			startButton.textContent = 'start game';
@@ -199,6 +221,7 @@
 				document.body.removeChild(startButton);
 			}catch(e){}
 		}
+
 	</script>
 </body>
 </html>

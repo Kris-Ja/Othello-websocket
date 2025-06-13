@@ -8,7 +8,7 @@ function init() {
 }
 
 function sendMove(row, col) {
-	const data = row + (col * 16);
+	const data = row != -1 ? row + (col * 16) : 255;
 	localStorage.setItem('lastMove', data);
 	var buffer = new ArrayBuffer(1);
 	new DataView(buffer).setUint8(0, data);
