@@ -1,4 +1,5 @@
 function init() {
+	showWaitingMessage();
 	websocket = new WebSocket("ws://localhost:8000/ws");
 	websocket.onopen = function(e) { onOpen(e) };
 	websocket.onclose = function(e) { onClose(e) };
@@ -16,6 +17,10 @@ function sendMove(row, col) {
 
 function onOpen(e) {
 	console.log(e.type);
+
+	const messageDiv = document.getElementById('waitingMessage');
+    if (messageDiv) document.body.removeChild(messageDiv);
+
 	websocket.binaryType = "arraybuffer";
 	const gameId = localStorage.getItem('gameId');
 	if (gameId !== null) {
@@ -76,6 +81,19 @@ function onClose(e) {
 
 function onError(e) {
 	onClose(e);
+}
+
+function showWaitingMessage() {
+    if (document.getElementById('waitingMessage')) return;
+	
+	const messageDiv = document.createElement('div');
+    messageDiv.id = 'waitingMessage';
+    messageDiv.innerText = 'Waiting for connection to server...';
+    messageDiv.style.position = 'fixed';
+    messageDiv.style.top = '10px';
+    messageDiv.style.right = '10px';
+    messageDiv.style.zIndex = '1000';
+    document.body.appendChild(messageDiv);
 }
 
 window.addEventListener("load", init, false);
