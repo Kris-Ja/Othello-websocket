@@ -51,6 +51,23 @@
 				cellSize = canvas.width / boardSize;
 				canvas.onclick = function(e) { onClickCanvas(canvas, e); }
 			}
+			if (!document.getElementById('gameInfo')) {
+				const gameInfo = document.createElement('div');
+				gameInfo.id = 'gameInfo';
+				const color = localStorage.getItem('color') == 1 ? 'black' : 'white';
+				const turn = localStorage.getItem('turn') == 1 ? 'black' : 'white';
+				gameInfo.innerText = 'Your color: ' + color + '\nNow playing: ' + turn;
+				gameInfo.style.position = 'fixed';
+				gameInfo.style.top = '10px';
+				gameInfo.style.left = '10px';
+				document.body.appendChild(gameInfo);
+			}
+			else {
+				const gameInfo = document.getElementById('gameInfo');
+				const color = localStorage.getItem('color') == 1 ? 'black' : 'white';
+				const turn = localStorage.getItem('turn') == 1 ? 'black' : 'white';
+				gameInfo.innerText = 'Your color: ' + color + '\nNow playing: ' + turn;
+			}
 
 			for (let row = 0; row < boardSize; row++) {
 				for (let col = 0; col < boardSize; col++) {
@@ -165,6 +182,7 @@
 		else {
 			try{
 				document.body.removeChild(canvas);
+				document.body.removeChild(gameInfo);
 			}catch(e){}
 		}
 		if (localStorage.getItem('gameId') === null) {
