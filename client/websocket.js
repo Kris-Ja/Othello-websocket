@@ -1,5 +1,10 @@
-function init() {
+async function init() {
+	if (typeof waitTime === "undefined") waitTime = 0;
 	showWaitingMessage();
+	setTimeout(() => { connect();}, waitTime);
+}
+
+function connect() {
 	websocket = new WebSocket("ws://localhost:8000/ws");
 	websocket.onopen = function(e) { onOpen(e) };
 	websocket.onclose = function(e) { onClose(e) };
@@ -17,6 +22,7 @@ function sendMove(row, col) {
 
 function onOpen(e) {
 	console.log(e.type);
+	waitTime = 0;
 
 	const messageDiv = document.getElementById('waitingMessage');
     if (messageDiv) document.body.removeChild(messageDiv);
@@ -34,6 +40,10 @@ function onOpen(e) {
 		websocket.send(buffer);
 
 		const lastMove = localStorage.getItem('lastMove');
+		if (lastMove == 254) {
+			websocket.send(new ArrayBuffer(0));
+			return;
+		}
 		var buffer = new ArrayBuffer(1);
 		new DataView(buffer).setUint8(0, lastMove);
 		websocket.send(buffer);
@@ -76,6 +86,7 @@ function onMessage(e) {
 
 function onClose(e) {
 	console.log(e.type + ': ' + e.data);
+	waitTime += 5000;
 	init();
 }
 

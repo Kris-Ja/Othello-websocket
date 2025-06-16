@@ -38,10 +38,50 @@
 	<script src="websocket.js"></script>
 	<script>
 		const boardSize = 8;
-		
 		function drawBoard() {
 			const startButton = document.getElementById('startButton');
-			if (startButton !== null) document.body.removeChild(startButton);
+			const turn = localStorage.getItem('turn');
+			if (turn === null && startButton === null) {
+				const startButton = document.createElement('button');
+				startButton.id = 'startButton';
+				startButton.textContent = 'start game';
+				startButton.addEventListener('click', function() {
+					clearBoard();
+					websocket.send(new ArrayBuffer(0));
+					localStorage.setItem('lastMove', 254);
+					drawBoard()
+				});
+				document.body.appendChild(startButton);
+			}
+			else if (turn !== null) {
+				try{
+					document.body.removeChild(startButton);
+				}catch(e){}
+			}
+		
+			if(localStorage.getItem('gameId') === null && localStorage.getItem('lastMove') == 254) {
+				const waitingForGame = document.createElement('div');
+				waitingForGame.id = 'waitingForGame';
+				waitingForGame.innerText = 'Waiting for game to start';
+				waitingForGame.style.position = 'fixed';
+				waitingForGame.style.top = '10px';
+				waitingForGame.style.left = '10px';
+				document.body.appendChild(waitingForGame);
+			}
+			else {
+				const waitingForGame = document.getElementById('waitingForGame');
+				if (waitingForGame !== null)
+					document.body.removeChild(waitingForGame);
+			}
+
+			if (localStorage.getItem('gameId') === null) {
+				try{
+					document.body.removeChild(canvas);
+					document.body.removeChild(gameInfo);
+				}catch(e){}
+				return;
+			}
+
 			if (!document.getElementById('board')) {
 				canvas = document.createElement('canvas');
 				canvas.id = 'board';
@@ -66,13 +106,25 @@
 			}
 			else {
 				const gameInfo = document.getElementById('gameInfo');
-				const color = localStorage.getItem('color') == 1 ? 'black' : 'white';
-				const turn = localStorage.getItem('turn') == 1 ? 'black' : 'white';
-				gameInfo.innerText = 'Your color: ' + color + '\nNow playing: ' + turn;
+				if (localStorage.getItem('turn') === null) {
+					const [pointsBlack, pointsWhite] = calculatePoints();
+					const winner = pointsBlack>pointsWhite ? 1 : pointsBlack==pointsWhite ? -1 : 0;
+					const player = localStorage.getItem('color');
+					if (winner == -1)
+						gameInfo.innerText = 'Draw\n' + pointsBlack + ' - ' + pointsWhite;
+					else if (winner == player)
+						gameInfo.innerText = 'You won\n' + pointsBlack + ' - ' + pointsWhite;
+					else if (winner != player)
+						gameInfo.innerText = 'You lost\n' + pointsBlack + ' - ' + pointsWhite;
+				}
+				else {
+					const color = localStorage.getItem('color') == 1 ? 'black' : 'white';
+					const turn = localStorage.getItem('turn') == 1 ? 'black' : 'white';
+					gameInfo.innerText = 'Your color: ' + color + '\nNow playing: ' + turn;
+				}
 			}
 
 			const passButton = document.getElementById('passButton');
-			const turn = localStorage.getItem('turn');
 			if (turn == localStorage.getItem('color') && !isAnyLegalMove(turn)) {
 				if (passButton === null) {
 					const passButton = document.createElement('button');
@@ -120,6 +172,29 @@
 			ctx.fillStyle = color == 1 ? 'black' : 'white';
 			ctx.fill();
 			ctx.closePath();
+		}
+
+		function calculatePoints() {
+			const pointsBlack = 0;
+			const pointsWhite = 0;
+			for (let row = 0; row < boardSize; row++) {
+				for (let col = 0; col < boardSize; col++) {
+					const color = localStorage.getItem(`piece_${row}_${col}`);
+					if (color == 1) pointsBlack++;
+					if (color == 0) pointsWhite++;
+				}
+			}
+			return [pointsBlack, pointsWhite];
+		}
+		
+		function clearBoard() {
+			localStorage.removeItem('gameId');
+			localStorage.removeItem('color');
+			localStorage.removeItem('lastMove');
+			for (let row = 0; row < boardSize; row++)
+				for (let col = 0; col < boardSize; col++)
+					localStorage.removeItem(`piece_${row}_${col}`);
+			drawBoard();
 		}
 		
 		function isMyTurn(turn) {
@@ -183,6 +258,11 @@
 			localStorage.setItem('turn', color == 1 ? 0 : 1);
 		}
 
+		function endGame() {
+			localStorage.removeItem('turn');
+			drawBoard();
+		}
+
 		function onClickCanvas(canvas, event) {
 			const cellSize = canvas.width / boardSize;
 			const rect = canvas.getBoundingClientRect();
@@ -194,33 +274,12 @@
 			if (isMyTurn(turn) && isLegalMove(row, col, turn)) {
 				sendMove(row, col);
 				makeMove(row, col, turn);
-				drawBoard();
 				if (!isAnyLegalMove(1) && !isAnyLegalMove(0)) endGame();
+				drawBoard();
 			}
 		}
 
-		if (localStorage.getItem('gameId') !== null) drawBoard();
-		else {
-			try{
-				document.body.removeChild(canvas);
-				document.body.removeChild(gameInfo);
-			}catch(e){}
-		}
-		const turn = localStorage.getItem('turn');
-		if (turn === null) {
-			startButton = document.createElement('button');
-			startButton.id = 'startButton';
-			startButton.textContent = 'start game';
-			startButton.addEventListener('click', function() {
-				websocket.send(new ArrayBuffer(0));
-			});
-			document.body.appendChild(startButton);
-		}
-		else {
-			try{
-				document.body.removeChild(startButton);
-			}catch(e){}
-		}
+		drawBoard();
 
 	</script>
 </body>

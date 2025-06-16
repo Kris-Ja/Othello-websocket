@@ -58,9 +58,10 @@ class GameServer(tornado.websocket.WebSocketHandler):
 					return
 				print(gameid)
 				opid = gameid-2147483648 if gameid > 2147483648 else gameid+2147483648
-				opponent = GameServer.clients[opid]
+				opponent = GameServer.clients.get(opid)
 				GameServer.last_message[opid] = message
-				opponent.write_message(message, binary = True)
+				if opponent != None:
+					opponent.write_message(message, binary = True)
 			if len(message) == 2 or len(message) == 4:
 				gameid = struct.unpack('!H' if len(message) == 2 else '!I', message)[0]
 				if GameServer.clients.get(gameid) is None:
